@@ -250,8 +250,7 @@ class LGBLoss(Loss):
                 self.metric_name = _metric
                 self.feval = None
             else:
-                # Disable the default objective metric when early stopping uses MAPE.
-                self.metric_name = "None" if _metric is mean_absolute_percentage_error else None
+                self.metric_name = None
                 # _metric = CustomWrapper(_metric)
                 self.feval = self.metric_wrapper(_metric, greater_is_better, {})
 
@@ -259,3 +258,7 @@ class LGBLoss(Loss):
             self.metric_name = None
             # metric = CustomWrapper(metric)
             self.feval = self.metric_wrapper(metric, greater_is_better, self.metric_params)
+
+        if type(metric) is str and metric == "mape":
+            # Use MAPE as the sole early-stopping metric.
+            self.metric_name = "None"
