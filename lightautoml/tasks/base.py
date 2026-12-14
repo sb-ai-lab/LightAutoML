@@ -275,7 +275,9 @@ class Task:
 
             - `'mse'` - (uses by default) Mean Squared Error.
             - `'mae'` - Mean Absolute Error.
-            - `'mape'` - Mean Absolute Percentage Error.
+            - `'mape'` - Relative Mean Absolute Percentage Error. LightAutoML scores
+                and LightGBM and XGBoost validation use a denominator of at least
+                float64 machine epsilon. CatBoost uses its native validation metric.
             - `'rmsle'` - Root Mean Squared Log Error.
             - `'huber'` - Huber loss, required params:
                 ``a`` - threshold between MAE and MSE losses.

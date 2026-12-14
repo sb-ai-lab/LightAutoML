@@ -13,6 +13,7 @@ import lightgbm as lgb
 import numpy as np
 
 from ..common_metric import _valid_str_multiclass_metric_names
+from ..common_metric import mean_absolute_percentage_error
 from ..utils import infer_gib
 from .base import Loss
 from .base import fw_rmsle
@@ -34,7 +35,7 @@ _lgb_reg_metrics_dict = {
     "mae": "mae",
     "r2": "mse",
     "rmsle": "mse",
-    "mape": "mape",
+    "mape": mean_absolute_percentage_error,
     "quantile": "quantile",
     "huber": "huber",
     "fair": "fair",
@@ -249,7 +250,8 @@ class LGBLoss(Loss):
                 self.metric_name = _metric
                 self.feval = None
             else:
-                self.metric_name = None
+                # Disable the default objective metric when early stopping uses MAPE.
+                self.metric_name = "None" if _metric is mean_absolute_percentage_error else None
                 # _metric = CustomWrapper(_metric)
                 self.feval = self.metric_wrapper(_metric, greater_is_better, {})
 
