@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from lightautoml.addons.autots.base import TrendModel
 
@@ -63,3 +64,19 @@ def test_rolling_median_matches_the_callback():
     got = model._get_rolling_median(frame, {"target": "y"})
 
     assert np.array_equal(expected, got, equal_nan=True)
+
+
+def test_detect_step_keeps_float32_arithmetic():
+    """float32 input must take the same branch as the old loop (regression)."""
+    x = pd.Series(np.r_[np.full(100, -0.5), np.tile([0.5] + [0.2] * 9, 10)], dtype="float32")
+    model = make_model(window=7, threshold=0.7)
+
+    assert bool(model._detect_step(x)) == bool(reference_detect_step(model, x))
+
+
+def test_detect_step_short_history_raises_value_error():
+    model = make_model(window=7)
+    x = np.arange(13, dtype="float64")
+
+    with pytest.raises(ValueError):
+        model._detect_step(x)

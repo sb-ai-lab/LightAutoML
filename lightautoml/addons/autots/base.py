@@ -40,11 +40,20 @@ class TrendModel:
         )
         x_range = x_max - x_min
         window = self.params["detect_step_window"]
+        if len(x) < 2 * window + 1:
+            raise ValueError(
+                f"detect_step needs at least {2 * window + 1} observations for window {window}, got {len(x)}"
+            )
         # Rolling median over the whole series instead of two np.median calls per
         # position: the loop below was O(n * window) in Python and dominated the
         # addon (12 s for 200k points, now 0.13 s). min_periods defaults to the
         # window width, so a window with a NaN still yields NaN, as np.median did.
         med = pd.Series(x).rolling(window).median().to_numpy()
+        if x.dtype == np.float32:
+            # Keep the float32 arithmetic of the old loop: pandas computes the
+            # median in float64, and the extra precision can flip the threshold
+            # comparison on borderline series.
+            med = med.astype(np.float32)
         diff = med[2 * window - 1 : len(x) - 1] - med[window - 1 : len(x) - window - 1]
         diff = np.abs(diff) / x_range
         diff = np.concatenate((diff[0] * np.ones(window), diff, diff[-1] * np.ones(window)))
