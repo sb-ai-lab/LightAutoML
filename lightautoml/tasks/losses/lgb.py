@@ -73,7 +73,7 @@ _lgb_loss_mapping = {
 _lgb_loss_params_mapping = {
     "quantile": {"q": "alpha"},
     "huber": {"a": "alpha"},
-    "fair_c": {"c": "fair_c"},
+    "fair": {"c": "fair_c"},
 }
 
 _lgb_force_metric = {
@@ -154,9 +154,11 @@ class LGBLoss(Loss):
             else:
                 self.fobj = fobj
             # map param name for known objectives
-            if self.fobj_name in _lgb_loss_params_mapping:
-                param_mapping = _lgb_loss_params_mapping[self.fobj_name]
-                loss_params = {param_mapping[x]: loss_params[x] for x in loss_params}
+            if loss_params is not None and self.fobj_name in _lgb_loss_params_mapping:
+                loss_params = loss_params.copy()
+                for alias, param in _lgb_loss_params_mapping[self.fobj_name].items():
+                    if alias in loss_params:
+                        loss_params.setdefault(param, loss_params.pop(alias))
 
         else:
             # set lgb style objective
