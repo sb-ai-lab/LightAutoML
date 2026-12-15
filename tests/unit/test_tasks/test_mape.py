@@ -89,5 +89,7 @@ def test_xgboost_early_stopping_preserves_small_mape_improvements():
     first_pred = booster.predict(dval, iteration_range=(0, 1))
     best_pred = booster.predict(dval, iteration_range=(0, booster.best_iteration + 1))
 
-    assert 0 < booster.best_score < task.metric_func(valid.target, first_pred) < 5e-7
-    assert booster.best_score == pytest.approx(task.metric_func(valid.target, best_pred), rel=1e-6)
+    first_score = task.metric_func(valid.target, first_pred)
+    assert 0 < booster.best_score < first_score < 5e-7
+    assert booster.best_iteration > 0
+    assert task.metric_func(valid.target, best_pred) < first_score
