@@ -29,10 +29,12 @@ def test_mape_handles_zero_and_near_zero_targets(weights):
 
 
 @pytest.mark.parametrize("algo_class", [BoostLGBM, BoostXGB])
-def test_boosting_uses_finite_mape_for_early_stopping(algo_class):
+@pytest.mark.parametrize("small_target", [0.0, np.finfo(np.float64).eps / 4])
+def test_boosting_uses_finite_mape_for_early_stopping(algo_class, small_target):
     """Use the task's MAPE during validation and for model selection."""
     features = np.arange(60, dtype=np.float32).reshape(-1, 1)
     target = (features[:, 0] % 5) - 2
+    target[target == 0] = small_target
     weights = np.linspace(1, 2, len(target), dtype=np.float32)
     task = Task("reg", metric="mape")
     train = NumpyDataset(features[:40], ["a"], NumericRole(), task, target=target[:40], weights=weights[:40])
@@ -58,3 +60,34 @@ def test_boosting_uses_finite_mape_for_early_stopping(algo_class):
     assert np.isfinite(algo.score(predictions))
     assert np.isfinite(best_score)
     assert best_score == pytest.approx(expected)
+
+
+def test_xgboost_early_stopping_preserves_small_mape_improvements():
+    """Use native MAPE when validation targets need no denominator clamp."""
+    features = np.arange(256, dtype=np.float32).reshape(-1, 1) / 255
+    target = 1_000_000 + 1.5 * features[:, 0]
+    task = Task("reg", metric="mape")
+    train = NumpyDataset(features[::2], ["a"], NumericRole(), task, target=target[::2])
+    valid = NumpyDataset(features[1::2], ["a"], NumericRole(), task, target=target[1::2])
+    algo = BoostXGB(
+        default_params={
+            "n_estimators": 40,
+            "early_stopping_rounds": 5,
+            "nthread": 1,
+            "learning_rate": 0.1,
+            "max_depth": 4,
+            "reg_lambda": 0,
+            "reg_alpha": 0,
+            "subsample": 1,
+            "colsample_bytree": 1,
+            "verbose_eval": False,
+        }
+    )
+    algo.fit_predict(HoldoutIterator(train, valid))
+    booster = algo.models[0]
+    dval = xgb.DMatrix(valid.data)
+    first_pred = booster.predict(dval, iteration_range=(0, 1))
+    best_pred = booster.predict(dval, iteration_range=(0, booster.best_iteration + 1))
+
+    assert 0 < booster.best_score < task.metric_func(valid.target, first_pred) < 5e-7
+    assert booster.best_score == pytest.approx(task.metric_func(valid.target, best_pred), rel=1e-6)
