@@ -17,6 +17,7 @@ from pandas import Series
 from scipy import sparse
 
 from ..pipelines.selection.base import ImportanceEstimator
+from ..tasks.losses.base import Loss
 from ..utils.logging import LoggerStream
 from ..validation.base import TrainValidIterator
 from .base import TabularDataset
@@ -181,8 +182,9 @@ class BoostXGB(TabularMLAlgo, ImportanceEstimator):
             feval,
         ) = self._infer_params()
 
-        train_target, train_weight = self.task.losses["xgb"].fw_func(train.target, train.weights)
-        valid_target, valid_weight = self.task.losses["xgb"].fw_func(valid.target, valid.weights)
+        loss = self.task.losses["xgb"]
+        train_target, train_weight = loss.fw_func(train.target, train.weights)
+        valid_target, valid_weight = loss.fw_func(valid.target, valid.weights)
 
         dtrain = xgboost.DMatrix(_sanitize_features(train.data), label=train_target, weight=train_weight)
         dval = xgboost.DMatrix(_sanitize_features(valid.data), label=valid_target, weight=valid_weight)
@@ -196,6 +198,18 @@ class BoostXGB(TabularMLAlgo, ImportanceEstimator):
             if feval is not None:
                 early_stopping_params["metric_name"] = "Opt_metric"
                 early_stopping_params["maximize"] = feval.greater_is_better
+                metric = getattr(loss, "metric", None)
+                if (
+                    type(metric) is str
+                    and metric == "mape"
+                    and fobj is None
+                    and loss.bw_func is Loss._bw_func
+                    and np.all(np.abs(dval.get_label()) >= np.finfo(np.float64).eps)
+                ):
+                    # XGBoost rounds Python metric values to six decimal places.
+                    params["eval_metric"] = "mape"
+                    early_stopping_params["metric_name"] = "mape"
+                    feval = None
 
             early_stopping = xgboost.callback.EarlyStopping(**early_stopping_params)
 
@@ -211,7 +225,7 @@ class BoostXGB(TabularMLAlgo, ImportanceEstimator):
             )
 
         val_pred = model.predict(data=dval)
-        val_pred = self.task.losses["xgb"].bw_func(val_pred)
+        val_pred = loss.bw_func(val_pred)
 
         return model, val_pred
 

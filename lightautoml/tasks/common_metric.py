@@ -102,7 +102,10 @@ def mean_fair_error(
 def mean_absolute_percentage_error(
     y_true: np.ndarray, y_pred: np.ndarray, sample_weight: Optional[np.ndarray] = None
 ) -> float:
-    """Computes Mean Absolute Percentage error.
+    """Compute relative mean absolute percentage error.
+
+    Clamp the absolute target to at least float64 machine epsilon. Errors on
+    zero targets can therefore produce large finite values.
 
     Args:
         y_true: True target values.
@@ -113,8 +116,9 @@ def mean_absolute_percentage_error(
         Metric value.
 
     """
-    err = (y_true - y_pred) / y_true
-    err = np.abs(err)
+    y_true = np.asarray(y_true, dtype=np.float64)
+    denominator = np.maximum(np.abs(y_true), np.finfo(np.float64).eps)
+    err = np.abs(y_true - y_pred) / denominator
 
     if sample_weight is not None:
         return (err * sample_weight).mean() / sample_weight.mean()

@@ -13,6 +13,7 @@ import numpy as np
 import xgboost
 
 from ..common_metric import _valid_str_multiclass_metric_names
+from ..common_metric import mean_absolute_percentage_error
 from ..utils import infer_gib
 from .base import Loss
 from .base import fw_rmsle
@@ -34,7 +35,7 @@ _xgb_reg_metrics_dict = {
     "mae": "mae",
     "r2": "rmse",
     "rmsle": "rmsle",
-    "mape": "mape",
+    "mape": mean_absolute_percentage_error,
     # "quantile": "", # TODO
     "huber": "mphe",
     # "fair": "",# TODO
