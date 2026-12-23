@@ -1,9 +1,12 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from lightautoml.dataset.np_pd_dataset import NumpyDataset
+from lightautoml.dataset.np_pd_dataset import PandasDataset
 from lightautoml.dataset.roles import CategoryRole
 from lightautoml.tasks import Task
+from lightautoml.transformers.categorical import OrdinalEncoder
 from lightautoml.transformers.categorical import TargetEncoder
 
 
@@ -94,3 +97,27 @@ def test_target_encoder_preserves_integer_targets(task_name, target_values, expe
     np.testing.assert_array_equal(dataset.target, target)
     assert output.data.dtype == np.float32
     assert output.roles["oof__category"].prob == (task_name == "binary")
+
+
+def make_ordinal_dataset(values):
+    return PandasDataset(
+        pd.DataFrame({"category": values}),
+        roles={"category": CategoryRole(object, ordinal=True)},
+        task=Task("binary"),
+    )
+
+
+def test_ordinal_encoder_ranks_string_categories_lexicographically():
+    # Counts differ from the lexicographic ranks, and "rare" is below the unknown cutoff.
+    dataset = make_ordinal_dataset(["low"] * 10 + ["mid"] * 8 + ["high"] * 7 + ["rare"])
+    encoder = OrdinalEncoder()
+
+    output = encoder.fit_transform(dataset)
+
+    np.testing.assert_array_equal(output.data[:, 0], [2.0] * 10 + [3.0] * 8 + [1.0] * 7 + [np.nan])
+    assert output.features == ["ord__category"]
+    assert output.data.dtype == np.float32
+
+    transformed = encoder.transform(make_ordinal_dataset(["mid", "high", "unseen", np.nan, "low"]))
+
+    np.testing.assert_array_equal(transformed.data[:, 0], [3.0, 1.0, np.nan, 4.0, 2.0])

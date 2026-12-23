@@ -1051,18 +1051,16 @@ class OrdinalEncoder(LabelEncoder):
                 flg_number = False
 
             if not flg_number:
-                value_counts_index = "index"
-                if pandas_version >= "2.0.0":
-                    value_counts_index = "count"
-
                 co = role.unknown
                 cnts = subs[i].value_counts(dropna=True)
-                cnts = cnts[cnts > co].reset_index()
+                # Rank the category values, which value_counts keeps in the
+                # index under every pandas version, not their counts.
+                vals = cnts[cnts > co].index
                 # Preserve existing mappings while avoiding Arrow's deprecated
                 # string rank API in pandas 3.
                 cnts = Series(
-                    cnts[value_counts_index].astype(str).astype(object).rank().values,
-                    index=cnts[value_counts_index].values,
+                    Series(vals).astype(str).astype(object).rank().values,
+                    index=vals.values,
                 ).drop_duplicates()
                 cnts = concat([cnts, Series([cnts.shape[0] + 1], index=[np.nan])])
                 self.dicts[i] = cnts
